@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Argos.Domain</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    CERO PackageReference a proposito. Si algun dia este archivo tiene
+    una dependencia externa, la arquitectura hexagonal ya se rompio
+    (ver ADR-0005 y api-dotnet/Argos.Tests, que tampoco referencia
+    Argos.Infrastructure).
+  -->
+
+</Project>
