@@ -42,7 +42,10 @@ var logAgente = LoggerFactory.Create(b => b.AddConsole())
 builder.Services.AddHttpClient<IAgentClient, ArgosAgentHttpClient>(c =>
     {
         c.BaseAddress = new Uri(builder.Configuration["Agent:BaseUrl"]!);
-        c.Timeout = TimeSpan.FromSeconds(30);
+        // Cubre la cadena completa de reintentos (hasta 4 intentos de
+        // 75s c/u, ver ResiliencePolicies); el limite por intento lo
+        // pone la politica de Timeout, no este valor.
+        c.Timeout = TimeSpan.FromSeconds(320);
     })
     .AddPolicyHandler(ResiliencePolicies.Retry(logAgente))
     .AddPolicyHandler(ResiliencePolicies.CircuitBreaker(logAgente))

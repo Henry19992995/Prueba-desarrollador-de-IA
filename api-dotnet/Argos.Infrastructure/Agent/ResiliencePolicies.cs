@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Polly;
 using Polly.Extensions.Http;
+using Polly.Timeout;
 
 namespace Argos.Infrastructure.Agent;
 
@@ -16,6 +17,7 @@ public static class ResiliencePolicies
     public static IAsyncPolicy<HttpResponseMessage> Retry(ILogger logger) =>
         HttpPolicyExtensions
             .HandleTransientHttpError()
+            .Or<TimeoutRejectedException>()
             .WaitAndRetryAsync(
                 retryCount: 3,
                 sleepDurationProvider: intento => TimeSpan.FromMilliseconds(200 * Math.Pow(2, intento)),
@@ -28,6 +30,7 @@ public static class ResiliencePolicies
     public static IAsyncPolicy<HttpResponseMessage> CircuitBreaker(ILogger logger) =>
         HttpPolicyExtensions
             .HandleTransientHttpError()
+            .Or<TimeoutRejectedException>()
             .CircuitBreakerAsync(
                 handledEventsAllowedBeforeBreaking: 5,
                 durationOfBreak: TimeSpan.FromSeconds(30),
@@ -38,6 +41,10 @@ public static class ResiliencePolicies
                         resultado.Exception?.Message ?? resultado.Result?.StatusCode.ToString()),
                 onReset: () => logger.LogInformation("Circuito hacia el agente cerrado de nuevo."));
 
+    // Por intento. Dimensionado para el proveedor local (qwen2.5:14b:
+    // p95 ~21s mas la carga en frio del modelo); con Anthropic sobra.
+    // Puede ser generoso porque quien llama es el worker de fondo
+    // (ADR-0002): ningun request de usuario espera este tiempo.
     public static IAsyncPolicy<HttpResponseMessage> Timeout() =>
-        Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(10));
+        Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(75));
 }
