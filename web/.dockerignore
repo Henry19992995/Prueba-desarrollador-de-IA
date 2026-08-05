@@ -1,0 +1,4 @@
+# node_modules del host trae binarios de macOS/arm64; dentro de la
+# imagen Linux deben venir del npm ci de la etapa deps, no del contexto.
+node_modules
+.next

@@ -1,0 +1,5 @@
+# Los obj/ del host estan restaurados contra la cache de NuGet local de
+# la maquina; si entran al contexto pisan el restore hecho dentro de la
+# imagen y el publish --no-restore falla con NETSDK1064.
+**/bin/
+**/obj/
