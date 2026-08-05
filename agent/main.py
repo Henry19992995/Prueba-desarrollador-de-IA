@@ -10,7 +10,8 @@ E/S: taxonomy, schemas y fallback no tocan la red ni el disco, y por eso
 se testean sin un solo mock.
 
 Envolver eso en repositorios, servicios de aplicacion y DTOs de frontera
-seria ceremonia sin sustancia. El patron se aplica donde compra algo.
+agregaria archivos sin agregar capacidad de sustitucion, que es lo unico
+que el patron promete.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from argos.schemas import AnalisisRequest, AnalisisResponse
@@ -76,6 +78,16 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# El panel de metricas del frontend lee /metrics directo desde el
+# navegador (no pasa por la API .NET), asi que necesita CORS. Solo GET
+# y solo el origen del frontend: /analyze lo llama la API servidor a
+# servidor y no requiere abrir nada mas.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[os.getenv("WEB_ORIGIN", "http://localhost:3000")],
+    allow_methods=["GET"],
+)
+
 
 @app.post("/analyze", response_model=AnalisisResponse)
 async def analyze(
@@ -91,8 +103,10 @@ async def analyze(
     except Exception as e:                      # noqa: BLE001
         # El servicio ya tiene fallback interno; si algo llega hasta aqui
         # es un fallo no contemplado y debe verse como 500, no disfrazarse.
+        # El detalle queda en el log: la respuesta HTTP no expone
+        # internals (rutas, stack, nombres de modulo) al llamador.
         log.exception("fallo no controlado en ticket %s", req.ticket_id)
-        raise HTTPException(500, f"Error analizando el ticket: {e}") from e
+        raise HTTPException(500, "Error interno analizando el ticket.") from e
 
     if idempotency_key:
         if len(_CACHE) >= _CACHE_MAX:

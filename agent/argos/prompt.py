@@ -4,10 +4,10 @@ ARGOS - prompt generado desde la taxonomia.
 SYSTEM_PROMPT no esta escrito a mano: se construye a partir de
 `argos.taxonomy` (ANIMO_DEFINICION, ANIMO_DESEMPATE, IMPACTO_DEFINICION,
 TipoIncidente). Si el negocio agrega o redefine un estado de animo, el
-prompt se actualiza solo la proxima vez que se importa el modulo. Ese
+prompt se actualiza solo la proxima vez que se importa el modulo. El
 desfase silencioso entre "lo que dice la documentacion" y "lo que ve el
-modelo" es, segun la experiencia del equipo, el bug mas caro y menos
-visible de los sistemas con LLM (ver README y ADR-0005).
+modelo" es de los bugs mas caros y menos visibles en sistemas con LLM,
+y generarlo desde el codigo lo elimina de raiz (ver ADR-0005).
 """
 
 from __future__ import annotations
