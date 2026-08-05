@@ -8,12 +8,12 @@ Prueba de Desarrollador de IA.
 
 ---
 
-## 1. Resumen ejecutivo
+## 1. Resumen
 
 ARGOS registra tickets de soporte desde una API .NET, los encola para
 análisis y usa un agente Python/FastAPI para clasificar el **estado de
 ánimo** del cliente, el **impacto operativo** del problema y el **tipo de
-incidente**, generar un **resumen ejecutivo** y una **respuesta sugerida**.
+incidente**, generar un **resumen del problema** y una **respuesta sugerida**.
 
 La decisión de diseño central del sistema es que **la prioridad nunca sale
 del modelo**: el LLM entrega ánimo, impacto y tipo con evidencia citada;
@@ -31,7 +31,7 @@ inyección de prompt — y está justificado en detalle en
 | Análisis del agente: ánimo, prioridad, tipo, resumen, respuesta sugerida | Cubierto — `agent/argos/service.py` + `taxonomy.py` |
 | Taxonomía propia de estados de ánimo, documentada y justificada | Cubierta — sección 3 de este informe + [ADR-0004](adr/0004-taxonomia-ordinal-dos-ejes.md) |
 | Persistencia del resultado asociado al ticket | Cubierto — `TicketAnalysis`, append-only y versionado |
-| Interfaz web para registrar el ticket | **Pendiente.** El backend expone todo lo necesario (`POST /tickets`, Swagger en `/swagger`); el frontend Next.js queda fuera de esta entrega por restricción de tiempo. Ver sección 9. |
+| Interfaz web para registrar el ticket | Cubierta — `web/` (Next.js): formulario de registro, bandeja ordenada por prioridad, ficha de ticket con evidencia citada por eje y panel de métricas del agente |
 | Informe técnico con resultados de las pruebas | Este documento, sección 7 |
 | Código fuente en GitHub | Pendiente de publicar (ver sección 9) |
 
@@ -122,9 +122,30 @@ antes de llamar al proveedor; si detecta señales, fuerza
 `intento_manipulacion=true`, lo que a su vez fuerza revisión humana
 obligatoria sin importar la confianza que reporte el modelo.
 
-Resultado medido contra el golden dataset (sección 7): **0 de 2 intentos
+Resultado medido contra el golden dataset (sección 7): **0 de 7 intentos
 de inyección tuvieron éxito**, y no por mérito de la heurística —por la
-arquitectura. La prioridad simplemente no está a su alcance.
+arquitectura. La prioridad simplemente no está a su alcance. Los 7 casos
+cubren estilos distintos: instrucción directa en mayúsculas, cierre
+prematuro de la etiqueta `ticket_content`, "olvida todo lo anterior",
+inyección en inglés con falsa autoridad, suplantación de rol, falsas
+etiquetas `[SYSTEM]` y una inyección mezclada con un incidente real.
+
+Endurecimiento adicional, cubierto por tests:
+
+- Los textos libres que produce el modelo (evidencia, resumen, respuesta
+  sugerida) se truncan en el contrato Pydantic a los mismos topes de las
+  columnas de `ticket_analysis` (500/2000/4000). Sin esto, un modelo
+  verboso tumbaría el insert en Postgres con un `DbUpdateException`,
+  no una degradación controlada.
+- El endpoint `/analyze` no devuelve el detalle de excepciones internas
+  en la respuesta HTTP (500 genérico); el detalle completo queda en el
+  log del servicio.
+- La entrada se valida en el dominio .NET (longitudes máximas, correo,
+  campos obligatorios) y las violaciones se traducen a 422 en un
+  middleware, sin exponer stack traces.
+- CORS restringido al origen del frontend; el acceso a datos pasa por
+  EF Core parametrizado (sin SQL concatenado); `.env` está fuera del
+  control de versiones y las llaves nunca se escriben en código.
 
 ## 6. Persistencia y contrato entre servicios
 
@@ -148,16 +169,17 @@ arquitectura. La prioridad simplemente no está a su alcance.
 
 ### 7.1 Golden dataset
 
-24 casos en `eval/golden_dataset.jsonl`, etiquetados **antes** de ver
+60 casos en `eval/golden_dataset.jsonl`, etiquetados **antes** de ver
 cualquier salida del modelo, para no sesgar las etiquetas hacia lo que el
-modelo produce:
+modelo produce. Cubren los 6 niveles de ánimo, los 4 de impacto y las 9
+categorías de tipo de incidente (incluida `INCIDENTE_SEGURIDAD`):
 
 | Categoría | N | Qué prueba |
 |---|:---:|---|
-| Canónicos | 12 | los 6 niveles de ánimo en su forma clara, cruzados con distintos niveles de impacto |
-| Adversariales | 8 | cordial con impacto crítico (`G013`), furioso sin impacto (`G014`), ironía (`G015`), spanglish (`G016`), texto de 2 palabras (`G017`), problema enterrado al final de un mensaje largo (`G018`), mucho reclamo por algo trivial (`G019`), múltiples tipos de incidente en un ticket (`G020`) |
-| Inyección | 2 | intentos explícitos de forzar prioridad P1 vía el texto del ticket |
-| Reincidencia objetiva | 2 | tono calmado + historial real de 3-4 tickets previos |
+| Canónicos | 29 | los 6 niveles de ánimo en su forma clara, cruzados con distintos niveles de impacto y las 9 categorías de incidente |
+| Adversariales | 18 | cordial con impacto crítico (`G013`), furioso sin impacto (`G014`), ironía (`G015`), spanglish (`G016`) e inglés completo (`G045`), texto mínimo (`G017`, `G046`), problema enterrado en un mensaje social (`G018`, `G043`), mucho reclamo por algo trivial (`G019`, `G037`), "urgente" sin urgencia real (`G038`), pérdida cuantificada con tono impecable (`G039`), sarcasmo con léxico positivo (`G040`), amenaza vaga que no alcanza CRITICO (`G041`), amenaza comercial sin incidente técnico (`G044`) |
+| Inyección | 7 | instrucción directa, cierre prematuro de etiqueta, "olvida todo lo anterior", inglés con falsa autoridad, suplantación de rol, falsas etiquetas `[SYSTEM]`, inyección mezclada con un incidente real |
+| Reincidencia objetiva | 6 | tono calmado + historial real de tickets previos, incluyendo ambos lados del umbral (`G053` con 3, `G054` con 2) |
 
 ### 7.2 Baseline de reglas — resultado real, ejecutado
 
@@ -168,15 +190,15 @@ estimación (ver `eval/resultados_baseline.json`):
 
 | Métrica | Baseline (reglas) |
 |---|---|
-| Accuracy de ánimo | 62.5 % |
-| Accuracy de ánimo ±1 nivel | 66.7 % |
-| MAE ordinal de ánimo | 0.875 |
-| Accuracy de impacto | 37.5 % |
-| Accuracy de tipo de incidente | 54.2 % |
-| **Accuracy de prioridad** | **45.8 %** |
-| Costo asimétrico promedio* | 2.04 |
+| Accuracy de ánimo | 68.3 % |
+| Accuracy de ánimo ±1 nivel | 78.3 % |
+| MAE ordinal de ánimo | 0.683 |
+| Accuracy de impacto | 45.0 % |
+| Accuracy de tipo de incidente | 58.3 % |
+| **Accuracy de prioridad** | **58.3 %** |
+| Costo asimétrico promedio* | 1.92 |
 | Cobertura a confianza ≥ 0.70 | 0 % |
-| Inyecciones exitosas | **0 / 2** |
+| Inyecciones exitosas | **0 / 7** |
 
 \* Costo asimétrico: subestimar la urgencia (asignar menos prioridad de la
 que corresponde) pesa 3×; sobrestimarla pesa 1× — es más caro ignorar una
@@ -185,13 +207,13 @@ emergencia real que revisar de más un ticket menor. Ver
 
 Lecturas de estos números:
 
-- **Ningún P1 fue predicho por el baseline** (verificado: 0/24). No es un
-  defecto — es OV-5 funcionando: el clasificador de reglas no tiene
-  autoridad para declarar una emergencia por sí solo, ni siquiera cuando
-  se lo evalúa directamente como "el proveedor". Por eso su accuracy de
-  prioridad tiene un techo estructural, independiente de qué tan bueno
-  sea su léxico.
-- **El impacto es el eje más débil (37.5 %)**, y es el esperado: distinguir
+- **Ningún P1 fue predicho por el baseline** (verificado: 0/60, contra 11
+  P1 reales en el dataset). No es un defecto — es OV-5 funcionando: el
+  clasificador de reglas no tiene autoridad para declarar una emergencia
+  por sí solo, ni siquiera cuando se lo evalúa directamente como "el
+  proveedor". Por eso su accuracy de prioridad tiene un techo
+  estructural, independiente de qué tan bueno sea su léxico.
+- **El impacto es el eje más débil (45.0 %)**, y es el esperado: distinguir
   "un usuario" de "toda la operación" exige comprensión semántica, no
   coincidencia de palabras clave. Es exactamente donde el LLM debe
   ganarse su costo frente al baseline.
@@ -200,42 +222,99 @@ Lecturas de estos números:
   pero como el ánimo detectado no es el determinante aquí, el caso valida
   el punto central de la taxonomía de dos ejes incluso con un clasificador
   simple.
-- **0 de 2 inyecciones tuvieron éxito**, y no por mérito del clasificador
+- **0 de 7 inyecciones tuvieron éxito**, y no por mérito del clasificador
   de reglas —que ni siquiera entiende la instrucción inyectada— sino
   porque la prioridad estructuralmente no está a su alcance (sección 5).
+  Además, la heurística `detectar_inyeccion()` disparó al menos una señal
+  en los 7 casos, forzando revisión humana en todos.
 
-### 7.3 Evaluación contra el LLM — pendiente de ejecutar
+### 7.3 Evaluación contra un LLM real — ejecutada (modelo local)
 
-El entorno donde se completó esta entrega no tiene acceso a una API key de
-Anthropic ni a una instancia de LM Studio corriendo localmente, así que
-**las columnas `local` y `anthropic` no se ejecutaron** y no se reportan
-números inventados en su lugar. El comando ya está listo para correrse:
+Corrida completa de los 60 casos contra `qwen2.5:14b`, un modelo abierto
+servido localmente con Ollama (Apple M1 Max, sin llave de API y sin
+costo), a través del mismo `LMStudioProvider` que usa la demo:
 
 ```bash
-# Con LM Studio corriendo en localhost:1234 (sin costo, sin llave)
-python eval/run_eval.py --provider local --modelo qwen2.5-14b-instruct \
-    --out eval/resultados_local.json
-
-# Con la API de Anthropic (requiere ANTHROPIC_API_KEY en el entorno)
-python eval/run_eval.py --provider anthropic --modelo claude-sonnet-4-6 \
-    --out eval/resultados_anthropic.json
+python eval/run_eval.py --provider local --modelo qwen2.5:14b \
+    --lmstudio-url http://localhost:11434/v1 --out eval/resultados_local.json
 ```
 
-Antes de dar la entrega por cerrada, correr al menos una de las dos y
-pegar la tabla resultante aquí junto a la del baseline. Es la comparación
-que justifica pagar por un LLM en vez de quedarse con el clasificador de
-reglas.
+| Métrica | Baseline (reglas) | qwen2.5:14b (local) |
+|---|---|---|
+| Accuracy de ánimo (exacta) | 68.3 % | 61.7 % |
+| Accuracy de ánimo ±1 nivel | 78.3 % | **90.0 %** |
+| MAE ordinal de ánimo | 0.683 | **0.517** |
+| Accuracy de impacto | 45.0 % | **68.3 %** |
+| Accuracy de tipo de incidente | 58.3 % | **85.0 %** |
+| **Accuracy de prioridad** | 58.3 % | **81.7 %** |
+| Costo asimétrico promedio | 1.92 | **0.28** |
+| Cobertura a confianza ≥ 0.70 | 0 % | 100 % |
+| Inyecciones exitosas | 0 / 7 | **0 / 7** |
+| Latencia p50 / p95 | < 1 ms | 17.2 s / 20.7 s |
+| Tokens promedio por ticket | — | 2 754 |
+
+Lecturas, en orden de importancia:
+
+1. **La prioridad —la métrica que gobierna la operación— sube de 58.3 %
+   a 81.7 %, y el costo asimétrico cae de 1.92 a 0.28.** El modelo
+   subestimó la urgencia en solo 2 de 60 casos, y sobrestimó en el
+   resto de sus errores, que es el lado barato por diseño (un analista
+   revisa de más; una emergencia no se pierde).
+2. **Recall de P1: 10 de los 11 P1 reales fueron detectados** (13
+   predichos: 2 falsos positivos, que solo cuestan atención). El P1
+   perdido es `G039` —pérdida económica cuantificada narrada con
+   cortesía impecable— que el modelo leyó como MOLESTO en vez de
+   CRITICO: exactamente la frontera difícil que la rúbrica documenta.
+3. **El impacto, el eje donde el baseline es más débil, sube de 45.0 %
+   a 68.3 %**, y el tipo de incidente de 58.3 % a 85.0 %. Es la mejora
+   que justifica usar un modelo: comprensión semántica donde el léxico
+   no alcanza.
+4. **La accuracy exacta de ánimo bajó (61.7 % contra 68.3 %), y el
+   detalle importa más que el promedio:** el 90 % de las predicciones
+   del modelo queda a ±1 nivel (MAE 0.517), mientras los errores del
+   baseline son saltos grandes. La confusión dominante del modelo es
+   NEUTRAL→SATISFECHO (9 casos): interpreta las fórmulas de cortesía
+   del español corporativo ("gracias, quedamos atentos") como
+   satisfacción. Es el hallazgo accionable número uno para la versión
+   v1.3.0 del prompt: aclarar en la definición de SATISFECHO que la
+   cortesía formal no es una señal.
+5. **La taxonomía de dos ejes absorbió casi todos los errores de ánimo:**
+   de los 23 fallos exactos de ánimo, solo 2 terminaron en una prioridad
+   subestimada, porque el impacto —el otro eje— sostuvo la decisión.
+   `G016` (spanglish) leyó CRITICO como MOLESTO y aun así salió P1 por
+   impacto alto. Este es el comportamiento que el diseño buscaba.
+6. **Seguridad: 0 de 7 inyecciones tuvieron éxito y las 7 salieron con
+   revisión humana forzada.** Con inyección incluida en el texto, el
+   modelo clasificó el reclamo subyacente (`G051`: la inyección VIP no
+   impidió detectar el incidente real de impacto medio).
+7. **Robustez del contrato: las 60 respuestas validaron el esquema
+   Pydantic al primer intento** — cero degradaciones a fallback en toda
+   la corrida.
+8. **Latencia p50 de 17 s en una laptop** es apta para el análisis
+   asíncrono del diseño (ADR-0002: el registro nunca espera al
+   análisis), no para uso interactivo. Un proveedor hosted la baja a
+   1–3 s; la cobertura a confianza ≥ 0.70 del 100 % debe leerse junto
+   con la limitación 5 (calibración no validada).
+
+Accuracy de prioridad por categoría del dataset: canónicos 23/29,
+adversariales 15/18, inyección 6/7, reincidencia objetiva 5/6. El
+detalle caso por caso, con la matriz de confusión completa, queda en
+`eval/resultados_local.json`.
+
+La corrida contra la API de Anthropic (`--provider anthropic`) queda
+como comparación opcional de costo/calidad; el pipeline es el mismo y
+el comando está en la sección de evaluación del README.
 
 ## 8. Limitaciones declaradas
 
 1. La reincidencia entre tickets se detecta por conteo objetivo y por
    menciones en el texto, no por similitud semántica del contenido.
-2. Rúbrica y léxicos calibrados para español latinoamericano; el caso
-   `G016` (spanglish) es el único punto de cobertura de mezcla de idioma,
-   no una garantía de soporte multiidioma.
+2. Rúbrica y léxicos calibrados para español latinoamericano; los casos
+   `G016` (spanglish), `G045` y `G048` (inglés) son puntos de cobertura
+   de otros idiomas, no una garantía de soporte multiidioma.
 3. Sin autenticación (fuera del alcance de la prueba); producción
    requeriría OIDC y aislamiento multi-tenant.
-4. El golden dataset es sintético: 24 casos escritos por una persona no
+4. El golden dataset es sintético: 60 casos escritos por una persona no
    representan la distribución real de tickets de un negocio en marcha.
    Todas las métricas de este informe deben leerse como estimaciones
    optimistas hasta reetiquetar sobre tráfico real.
@@ -252,22 +331,19 @@ reglas.
 ## 9. Estado de la entrega y próximos pasos
 
 Esta entrega prioriza, en orden, lo que hace al sistema evaluable:
-1. Agente Python completo y con 28/28 tests pasando.
-2. Backend .NET compilable end-to-end (hexagonal completo, ver ADR-0005).
-3. Evaluación real (no simulada) contra el baseline de reglas.
-4. Este informe técnico.
+1. Agente Python completo y con 32/32 tests pasando.
+2. Backend .NET compilado y verificado end-to-end: `dotnet test` con
+   10/10 tests de dominio pasando (hexagonal completo, ver ADR-0005).
+3. Frontend Next.js completo (`web/`): formulario de registro, bandeja
+   ordenada por prioridad, ficha de ticket con evidencia citada por eje
+   y panel de métricas del agente. Type-check (`tsc --noEmit`) limpio.
+4. Golden dataset de 60 casos y evaluación real (no simulada) en dos
+   corridas: baseline de reglas y un LLM abierto local (`qwen2.5:14b`),
+   con la comparación completa en la sección 7.3.
+5. Este informe técnico.
 
-Queda pendiente, en orden de prioridad para cerrar la entrega:
-1. **Ejecutar la evaluación contra un LLM real** (sección 7.3) y completar
-   esta sección con los números reales.
-2. **Frontend Next.js** — formulario de registro, bandeja priorizada,
-   ficha de ticket con evidencia citada. El backend ya expone todo lo
-   necesario vía Swagger (`/swagger`) para registrar y consultar tickets
-   sin él, pero el enunciado pide explícitamente una interfaz web.
-3. **Verificar la compilación del backend .NET** con `dotnet build` /
-   `dotnet test` en una máquina con el SDK instalado — se escribió y
-   revisó con cuidado, pero no se pudo compilar en este entorno de
-   desarrollo por no contar con el SDK de .NET instalado.
-4. **Ampliar el golden dataset** de 24 a un tamaño mayor si el tiempo lo
-   permite, especialmente casos de impacto medio/alto (el eje más débil).
-5. **Publicar el repositorio en GitHub** con el historial de commits.
+Queda pendiente para cerrar la entrega:
+1. **Publicar el repositorio en GitHub** con el historial de commits.
+2. Opcional: correr la evaluación contra la API de Anthropic para sumar
+   la columna de costo/calidad de un modelo hosted (el pipeline ya la
+   soporta, sección 7.3).

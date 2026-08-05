@@ -42,7 +42,7 @@ En el agente hay exactamente **una** sustitución genuina: el proveedor de LLM. 
 
 Lo demás no tiene segunda implementación ni la tendrá: no hay repositorio (el agente es sin estado), no hay una segunda taxonomía, no hay un formato alternativo de salida. Envolver `taxonomy.py` en un "servicio de dominio" con su "interfaz de dominio" agregaría tres archivos y cero capacidad.
 
-El indicador de que la separación está bien hecha en Python es otro y es más fuerte que el conteo de carpetas: **`test_agent.py` tiene 28 pruebas y ni un solo mock.** `taxonomy`, `schemas` y `fallback` no tocan red ni disco, así que la política de negocio se prueba directamente. Si para verificar que "un cliente cordial con el servicio caído es P1" hiciera falta levantar algo, la política estaría enredada con la infraestructura — y ese es el problema que la arquitectura hexagonal viene a resolver, no las carpetas.
+El indicador de que la separación está bien hecha en Python es otro y es más fuerte que el conteo de carpetas: **`test_agent.py` tiene 32 pruebas y ni un solo mock.** `taxonomy`, `schemas` y `fallback` no tocan red ni disco, así que la política de negocio se prueba directamente. Si para verificar que "un cliente cordial con el servicio caído es P1" hiciera falta levantar algo, la política estaría enredada con la infraestructura — y ese es el problema que la arquitectura hexagonal viene a resolver, no las carpetas.
 
 ## Consecuencias
 
