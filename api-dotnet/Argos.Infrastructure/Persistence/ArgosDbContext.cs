@@ -13,6 +13,7 @@ public sealed class ArgosDbContext(DbContextOptions<ArgosDbContext> options) : D
         {
             t.ToTable("tickets");
             t.HasKey(x => x.Id);
+            t.Property(x => x.Id).ValueGeneratedNever();   // Id lo genera el dominio
             t.Property(x => x.Numero).HasMaxLength(32).IsRequired();
             t.HasIndex(x => x.Numero).IsUnique();
             t.Property(x => x.ClienteNombre).HasMaxLength(200).IsRequired();
@@ -40,6 +41,12 @@ public sealed class ArgosDbContext(DbContextOptions<ArgosDbContext> options) : D
         {
             a.ToTable("ticket_analysis");
             a.HasKey(x => x.Id);
+            // El Id lo genera el dominio (Guid.NewGuid() al construir).
+            // Sin esto, EF asume que una clave ya asignada significa
+            // "fila existente" cuando descubre el analisis a traves de
+            // la coleccion del ticket, emite un UPDATE en vez de un
+            // INSERT y falla con DbUpdateConcurrencyException.
+            a.Property(x => x.Id).ValueGeneratedNever();
             // Append-only: una fila por version, nunca se actualiza.
             a.HasIndex(x => new { x.TicketId, x.Version }).IsUnique();
             a.Property(x => x.EstadoAnimo).HasConversion<string>().HasMaxLength(20);
