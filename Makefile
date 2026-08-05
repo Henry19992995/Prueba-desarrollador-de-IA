@@ -21,8 +21,8 @@ test-api:
 eval:            ## Evaluacion contra el proveedor configurado
 	python eval/run_eval.py --provider anthropic --out eval/resultados_anthropic.json
 
-eval-local:      ## Evaluacion contra el modelo local (sin costo)
-	python eval/run_eval.py --provider local --modelo qwen2.5-14b-instruct --out eval/resultados_local.json
+eval-local:      ## Evaluacion contra el modelo local via Ollama (sin costo)
+	python eval/run_eval.py --provider local --modelo qwen2.5:14b --lmstudio-url http://localhost:11434/v1 --out eval/resultados_local.json
 
 eval-baseline:   ## Baseline de reglas. Referencia obligatoria.
 	python eval/run_eval.py --provider fallback --out eval/resultados_baseline.json

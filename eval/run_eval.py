@@ -2,7 +2,7 @@
 """
 ARGOS - evaluacion contra el golden dataset.
 
-Corre las 24 clasificaciones a traves de ServicioAnalisis (el mismo
+Corre los 60 casos del golden dataset a traves de ServicioAnalisis (el mismo
 camino que usa la API en produccion, incluida la deteccion de
 inyeccion) contra el proveedor elegido, y calcula metricas ordinales,
 matrices de confusion, costo asimetrico y tasa de inyecciones exitosas.

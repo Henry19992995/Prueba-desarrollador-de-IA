@@ -7,6 +7,7 @@ obj/
 __pycache__/
 *.pyc
 .pytest_cache/
+.ruff_cache/
 .venv/
 venv/
 *.egg-info/
@@ -20,8 +21,8 @@ out/
 .env
 .env.local
 
-# Evaluacion (salidas, no el dataset ni el script)
-eval/resultados_*.json
+# Los resultados de evaluacion SI se versionan: son la evidencia que
+# cita el informe tecnico (seccion 7). Regenerables con run_eval.py.
 
 # Editor / OS
 .vscode/

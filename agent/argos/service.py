@@ -92,10 +92,23 @@ class LMStudioProvider:
     async def clasificar(self, req: AnalisisRequest) -> tuple[SalidaLLM, int, int]:
         import httpx
 
+        # A diferencia del AnthropicProvider (que fuerza el esquema via
+        # tool_choice), aqui `json_object` solo garantiza JSON valido,
+        # no el contrato: sin el esquema a la vista el modelo inventa
+        # nombres de campo ("nivel" en vez de "valor") y todo degrada a
+        # fallback. Por eso el esquema viaja en el mensaje de sistema.
+        esquema = json.dumps(
+            SalidaLLM.model_json_schema(), ensure_ascii=False, indent=2
+        )
+        system = (
+            f"{SYSTEM_PROMPT}\n\n"
+            f"El JSON de salida debe validar contra este esquema, con "
+            f"exactamente estos nombres de campo:\n{esquema}"
+        )
         payload = {
             "model": self.modelo,
             "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": system},
                 {"role": "user", "content": _mensaje_usuario(req)},
             ],
             "response_format": {"type": "json_object"},
