@@ -51,6 +51,7 @@ services:
       # host.docker.internal permite apuntar a LM Studio corriendo en el
       # host. Asi la demo funciona sin conectividad y sin costo.
       LMSTUDIO_BASE_URL: ${LMSTUDIO_BASE_URL:-http://host.docker.internal:1234/v1}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     ports:
       - "8000:8000"
@@ -83,8 +84,12 @@ services:
     build:
       context: ./web
       dockerfile: Dockerfile
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8080
+      # NEXT_PUBLIC_* se inlinea en el bundle en tiempo de BUILD (ver
+      # web/Dockerfile); como variable de entorno del contenedor no
+      # tendria ningun efecto.
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8080
+        NEXT_PUBLIC_AGENT_URL: http://localhost:8000
     ports:
       - "3000:3000"
     depends_on:
