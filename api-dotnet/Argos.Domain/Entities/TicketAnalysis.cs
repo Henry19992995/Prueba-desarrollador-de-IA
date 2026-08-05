@@ -22,15 +22,18 @@ public sealed class TicketAnalysis
     public Animo EstadoAnimo { get; init; }
     public int AnimoNivel { get; init; }
     public decimal AnimoConfianza { get; init; }
+    public string AnimoEvidencia { get; init; } = "";
 
     public Impacto Impacto { get; init; }
     public decimal ImpactoConfianza { get; init; }
+    public string ImpactoEvidencia { get; init; } = "";
 
     /// <summary>Coincide con TipoIncidente del agente (string, ver
     /// agent/argos/taxonomy.py). No es un enum en .NET a proposito: el
     /// tipo de incidente es de enrutamiento, no de urgencia, y el
     /// agente es la unica fuente de verdad de sus categorias.</summary>
     public string TipoIncidente { get; init; } = "";
+    public string TipoEvidencia { get; init; } = "";
 
     public Prioridad PrioridadSugerida { get; init; }
     public string PrioridadRegla { get; init; } = "";

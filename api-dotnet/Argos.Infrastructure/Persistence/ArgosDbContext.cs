@@ -51,6 +51,9 @@ public sealed class ArgosDbContext(DbContextOptions<ArgosDbContext> options) : D
             a.Property(x => x.PromptVersion).HasMaxLength(20);
             a.Property(x => x.ResumenEjecutivo).HasMaxLength(2000);
             a.Property(x => x.RespuestaSugerida).HasMaxLength(4000);
+            a.Property(x => x.AnimoEvidencia).HasMaxLength(500);
+            a.Property(x => x.ImpactoEvidencia).HasMaxLength(500);
+            a.Property(x => x.TipoEvidencia).HasMaxLength(500);
         });
     }
 }

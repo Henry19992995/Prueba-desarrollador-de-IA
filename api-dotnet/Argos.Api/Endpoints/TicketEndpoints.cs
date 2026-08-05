@@ -9,13 +9,17 @@ public sealed record RegistrarTicketDto(
     string Asunto, string Descripcion);
 
 public sealed record AnalisisDto(
-    string EstadoAnimo, string Impacto, string TipoIncidente,
+    string EstadoAnimo, string AnimoEvidencia,
+    string Impacto, string ImpactoEvidencia,
+    string TipoIncidente, string TipoEvidencia,
     string PrioridadSugerida, string PrioridadRegla, bool RequiereRevision,
     bool NotificarLider, string ResumenEjecutivo, string RespuestaSugerida,
     decimal ConfianzaMin, string Origen, int Version)
 {
     public static AnalisisDto Desde(TicketAnalysis a) => new(
-        a.EstadoAnimo.ToString(), a.Impacto.ToString(), a.TipoIncidente,
+        a.EstadoAnimo.ToString(), a.AnimoEvidencia,
+        a.Impacto.ToString(), a.ImpactoEvidencia,
+        a.TipoIncidente, a.TipoEvidencia,
         a.PrioridadSugerida.ToString(), a.PrioridadRegla, a.RequiereRevision,
         a.NotificarLider, a.ResumenEjecutivo, a.RespuestaSugerida,
         a.ConfianzaMin, a.Origen, a.Version);

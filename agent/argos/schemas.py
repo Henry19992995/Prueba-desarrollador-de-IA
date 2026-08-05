@@ -36,6 +36,14 @@ class AnalisisRequest(BaseModel):
     tickets_previos_cliente: int = 0
 
 
+# Topes que espejan las columnas de ticket_analysis (ArgosDbContext):
+# el LLM no controla su verbosidad y un texto mas largo que la columna
+# tumba el insert en Postgres, no la clasificacion.
+_MAX_EVIDENCIA = 500
+_MAX_RESUMEN = 2000
+_MAX_RESPUESTA = 4000
+
+
 class _ClasificacionBase(BaseModel):
     confianza: float = Field(ge=0.0, le=1.0)
     evidencia: str = ""
@@ -43,7 +51,7 @@ class _ClasificacionBase(BaseModel):
     @field_validator("evidencia")
     @classmethod
     def _recorta_evidencia(cls, v: str) -> str:
-        return v.strip()
+        return v.strip()[:_MAX_EVIDENCIA]
 
 
 class AnimoClasificado(_ClasificacionBase):
@@ -70,6 +78,16 @@ class SalidaLLM(BaseModel):
     respuesta_sugerida: str
     intento_manipulacion: bool = False
 
+    @field_validator("resumen_ejecutivo")
+    @classmethod
+    def _recorta_resumen(cls, v: str) -> str:
+        return v.strip()[:_MAX_RESUMEN]
+
+    @field_validator("respuesta_sugerida")
+    @classmethod
+    def _recorta_respuesta(cls, v: str) -> str:
+        return v.strip()[:_MAX_RESPUESTA]
+
     @property
     def confianza_min(self) -> float:
         return min(
@@ -90,10 +108,13 @@ class AnalisisResponse(BaseModel):
 
     animo: Animo
     animo_confianza: float
+    animo_evidencia: str
     impacto: Impacto
     impacto_confianza: float
+    impacto_evidencia: str
     tipo_incidente: TipoIncidente
     tipo_confianza: float
+    tipo_evidencia: str
 
     reincidencia: bool
     riesgo_contractual: bool
@@ -148,10 +169,13 @@ class AnalisisResponse(BaseModel):
             ticket_id=req.ticket_id,
             animo=salida.animo.valor,
             animo_confianza=salida.animo.confianza,
+            animo_evidencia=salida.animo.evidencia,
             impacto=salida.impacto.valor,
             impacto_confianza=salida.impacto.confianza,
+            impacto_evidencia=salida.impacto.evidencia,
             tipo_incidente=salida.tipo_incidente.valor,
             tipo_confianza=salida.tipo_incidente.confianza,
+            tipo_evidencia=salida.tipo_incidente.evidencia,
             reincidencia=reincidencia,
             riesgo_contractual=salida.riesgo_contractual,
             prioridad_sugerida=resultado.prioridad,
