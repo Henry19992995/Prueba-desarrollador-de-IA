@@ -21,6 +21,6 @@ Tres razones independientes, cualquiera de las cuales bastaría:
 > El modelo percibe; el código decide.
 
 ## Consecuencias
-**A favor:** política explicable y testeable; inyección estructuralmente neutralizada (0/2 en el golden dataset, y no por mérito del clasificador sino de la arquitectura); la matriz se ajusta sin re-evaluar el modelo.
+**A favor:** política explicable y testeable; inyección estructuralmente neutralizada (0/7 en el golden dataset, en ambas corridas, y no por mérito del clasificador sino de la arquitectura); la matriz se ajusta sin re-evaluar el modelo.
 
 **En contra:** la matriz es una simplificación —hay casos límite que un humano priorizaría distinto—. Se mitiga con el log de `analysis_override`: cada corrección de un analista es evidencia para recalibrar celdas específicas con datos, no con intuición.
